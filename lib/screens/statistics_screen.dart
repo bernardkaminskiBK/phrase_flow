@@ -50,7 +50,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
           return RefreshIndicator(
             onRefresh: () async => _load(),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
+              padding: const EdgeInsets.fromLTRB(24, 24, 24, 70),
               children: [
                 Text(
                   'Statistics',

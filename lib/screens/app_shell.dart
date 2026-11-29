@@ -26,6 +26,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   late final PracticeSession _session;
   late final FlashcardRepository _flashcards;
   late final StatisticsRepository _statistics;
+
   @override
   void initState() {
     super.initState();
@@ -64,6 +65,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       statusBarBrightness: Brightness.dark,
     ),
     child: Scaffold(
+      extendBody: true,
       body: Column(
         children: [
           Container(
@@ -99,6 +101,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         ],
       ),
       bottomNavigationBar: NavigationBar(
+        height: 64,
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
         selectedIndex: _selectedIndex,
         onDestinationSelected:
             (index) => setState(() => _selectedIndex = index),
