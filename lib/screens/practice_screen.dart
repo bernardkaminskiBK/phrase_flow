@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../services/practice_session.dart';
 import '../theme/app_theme.dart';
 import '../widgets/practice_card.dart';
+import '../widgets/practice_empty_state.dart';
 import '../widgets/session_complete.dart';
 import '../widgets/session_progress.dart';
 
@@ -40,20 +43,33 @@ class PracticeScreen extends StatelessWidget {
                             );
                           },
                           child:
-                              session.isComplete
+                              session.isLoading
+                                  ? const _LoadingCard(key: ValueKey('loading'))
+                                  : session.errorMessage != null
+                                  ? _ErrorCard(
+                                    key: const ValueKey('error'),
+                                    message: session.errorMessage!,
+                                    onRetry: session.initialize,
+                                  )
+                                  : session.isEmptySession
+                                  ? const PracticeEmptyState(
+                                    key: ValueKey('empty'),
+                                  )
+                                  : session.isComplete
                                   ? SessionComplete(
                                     key: const ValueKey('complete'),
                                     completedCards: session.completedCards,
                                     totalAttempts: session.totalAttempts,
-                                    onRestart: session.restart,
                                   )
                                   : PracticeCard(
                                     key: ValueKey(session.currentCard),
                                     card: session.currentCard!,
                                     isRevealed: session.isRevealed,
                                     onReveal: session.reveal,
-                                    onAgain: session.markAgain,
-                                    onGotIt: session.markGotIt,
+                                    onAgain:
+                                        () => unawaited(session.markAgain()),
+                                    onGotIt:
+                                        () => unawaited(session.markGotIt()),
                                   ),
                         ),
                       ],
@@ -63,6 +79,41 @@ class PracticeScreen extends StatelessWidget {
               );
             },
           ),
+    ),
+  );
+}
+
+class _LoadingCard extends StatelessWidget {
+  const _LoadingCard({super.key});
+
+  @override
+  Widget build(BuildContext context) => const SizedBox(
+    height: 280,
+    child: Center(child: CircularProgressIndicator()),
+  );
+}
+
+class _ErrorCard extends StatelessWidget {
+  const _ErrorCard({super.key, required this.message, required this.onRetry});
+  final String message;
+  final Future<void> Function() onRetry;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(28),
+    decoration: BoxDecoration(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(24),
+      border: Border.all(color: AppColors.border),
+    ),
+    child: Column(
+      children: [
+        const Icon(Icons.cloud_off_rounded, color: AppColors.textSecondary),
+        const SizedBox(height: 14),
+        Text(message, style: Theme.of(context).textTheme.bodyMedium),
+        const SizedBox(height: 20),
+        OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
+      ],
     ),
   );
 }

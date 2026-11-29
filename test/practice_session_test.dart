@@ -1,36 +1,47 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:phrase_flow/repositories/flashcard_repository.dart';
 import 'package:phrase_flow/services/practice_session.dart';
 
+import 'fakes.dart';
+
 void main() {
-  test('Again moves the current card to the end and counts the attempt', () {
-    final session = PracticeSession(const MockFlashcardRepository());
-    final firstCard = session.currentCard;
+  test('Again persists the queue order and incorrect attempt', () async {
+    final flashcards = FakeFlashcardRepository(testCards());
+    final sessions = FakeDailySessionRepository();
+    final practice = PracticeSession(
+      flashcards: flashcards,
+      sessions: sessions,
+      now: () => DateTime(2026, 11, 29, 12),
+    );
+    await practice.initialize();
+    final firstId = practice.currentCard!.id;
 
-    session.reveal();
-    session.markAgain();
+    practice.reveal();
+    await practice.markAgain();
 
-    expect(session.currentCard, isNot(firstCard));
-    expect(session.totalAttempts, 1);
-    expect(session.completedCards, 0);
-    expect(session.isRevealed, isFalse);
+    expect(practice.currentCard!.id, isNot(firstId));
+    expect(practice.totalAttempts, 1);
+    expect(practice.completedCards, 0);
+    expect(flashcards.cards.first.incorrectCount, 1);
+    expect(sessions.sessions.values.single.queueIds.last, firstId);
   });
 
-  test('session completes and can restart', () {
-    final session = PracticeSession(const MockFlashcardRepository());
+  test('Got it persists review progress for the following day', () async {
+    final flashcards = FakeFlashcardRepository(testCards());
+    final sessions = FakeDailySessionRepository();
+    final now = DateTime(2026, 11, 29, 12);
+    final practice = PracticeSession(
+      flashcards: flashcards,
+      sessions: sessions,
+      now: () => now,
+    );
+    await practice.initialize();
 
-    for (var index = 0; index < session.totalCards; index++) {
-      session.reveal();
-      session.markGotIt();
-    }
+    practice.reveal();
+    await practice.markGotIt();
 
-    expect(session.isComplete, isTrue);
-    expect(session.completedCards, 10);
-    expect(session.totalAttempts, 10);
-
-    session.restart();
-    expect(session.isComplete, isFalse);
-    expect(session.completedCards, 0);
-    expect(session.totalAttempts, 0);
+    expect(practice.completedCards, 1);
+    expect(flashcards.cards.first.correctCount, 1);
+    expect(flashcards.cards.first.reviewLevel, 1);
+    expect(flashcards.cards.first.nextReviewAt, DateTime(2026, 11, 30));
   });
 }

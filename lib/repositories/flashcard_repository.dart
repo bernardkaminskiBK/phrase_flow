@@ -1,53 +1,91 @@
+import 'package:sqflite/sqflite.dart';
+
+import '../database/app_database.dart';
 import '../models/flashcard.dart';
 
-abstract class FlashcardRepository {
-  List<Flashcard> getAll();
+enum AddFlashcardResult { saved, duplicate }
+
+abstract interface class FlashcardRepository {
+  Future<List<Flashcard>> getAll();
+  Future<List<Flashcard>> getByIds(List<int> ids);
+  Future<AddFlashcardResult> add(Flashcard flashcard);
+  Future<void> recordIncorrect(int id);
+  Future<void> recordCorrect(
+    int id,
+    DateTime reviewedAt,
+    DateTime nextReviewAt,
+  );
 }
 
-class MockFlashcardRepository implements FlashcardRepository {
-  const MockFlashcardRepository();
-  static const _cards = <Flashcard>[
-    Flashcard(
-      hungarian: 'Nem tudom, hogyan magyarázzam el.',
-      english: "I don't know how to explain it.",
-    ),
-    Flashcard(
-      hungarian: 'Nem tudom, hogyan mondjam ezt angolul.',
-      english: "I don't know how to say this in English.",
-    ),
-    Flashcard(
-      hungarian: 'Nem tudom, hogyan kezdjem el.',
-      english: "I don't know how to start.",
-    ),
-    Flashcard(
-      hungarian: 'Nem tudom, hogyan oldjam meg ezt.',
-      english: "I don't know how to solve this.",
-    ),
-    Flashcard(
-      hungarian: 'Nem tudom, hogyan működik.',
-      english: "I don't know how it works.",
-    ),
-    Flashcard(
-      hungarian: 'Nem vagyok biztos benne, hogy értem.',
-      english: "I'm not sure if I understand.",
-    ),
-    Flashcard(
-      hungarian: 'Nem vagyok biztos benne, hogy működni fog.',
-      english: "I'm not sure if it will work.",
-    ),
-    Flashcard(
-      hungarian: 'Inkább itthon maradnék.',
-      english: "I'd rather stay home.",
-    ),
-    Flashcard(
-      hungarian: 'Inkább később csinálnám meg.',
-      english: "I'd rather do it later.",
-    ),
-    Flashcard(
-      hungarian: 'Amennyire tudom, működik.',
-      english: 'As far as I know, it works.',
-    ),
-  ];
+class SqfliteFlashcardRepository implements FlashcardRepository {
+  SqfliteFlashcardRepository(this._appDatabase);
+  final AppDatabase _appDatabase;
+
   @override
-  List<Flashcard> getAll() => List.unmodifiable(_cards);
+  Future<List<Flashcard>> getAll() async {
+    final database = await _appDatabase.database;
+    final rows = await database.query(
+      'flashcards',
+      orderBy: 'created_at ASC, id ASC',
+    );
+    return rows.map(Flashcard.fromMap).toList();
+  }
+
+  @override
+  Future<List<Flashcard>> getByIds(List<int> ids) async {
+    if (ids.isEmpty) return [];
+    final database = await _appDatabase.database;
+    final placeholders = List.filled(ids.length, '?').join(',');
+    final rows = await database.query(
+      'flashcards',
+      where: 'id IN ($placeholders)',
+      whereArgs: ids,
+    );
+    final byId = {
+      for (final row in rows) row['id'] as int: Flashcard.fromMap(row),
+    };
+    return [
+      for (final id in ids)
+        if (byId[id] != null) byId[id]!,
+    ];
+  }
+
+  @override
+  Future<AddFlashcardResult> add(Flashcard flashcard) async {
+    final database = await _appDatabase.database;
+    try {
+      await database.insert('flashcards', flashcard.toMap()..remove('id'));
+      return AddFlashcardResult.saved;
+    } on DatabaseException catch (error) {
+      if (error.isUniqueConstraintError()) return AddFlashcardResult.duplicate;
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> recordIncorrect(int id) async {
+    final database = await _appDatabase.database;
+    await database.rawUpdate(
+      'UPDATE flashcards SET incorrect_count = incorrect_count + 1 WHERE id = ?',
+      [id],
+    );
+  }
+
+  @override
+  Future<void> recordCorrect(
+    int id,
+    DateTime reviewedAt,
+    DateTime nextReviewAt,
+  ) async {
+    final database = await _appDatabase.database;
+    await database.rawUpdate(
+      '''UPDATE flashcards
+         SET correct_count = correct_count + 1,
+             review_level = review_level + 1,
+             last_reviewed_at = ?,
+             next_review_at = ?
+         WHERE id = ?''',
+      [reviewedAt.toIso8601String(), nextReviewAt.toIso8601String(), id],
+    );
+  }
 }

@@ -1,30 +1,56 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
+import '../database/app_database.dart';
+import '../repositories/daily_session_repository.dart';
 import '../repositories/flashcard_repository.dart';
 import '../services/practice_session.dart';
 import '../theme/app_theme.dart';
+import 'add_phrase_screen.dart';
 import 'placeholder_screen.dart';
 import 'practice_screen.dart';
 
 class AppShell extends StatefulWidget {
-  const AppShell({super.key});
+  const AppShell({super.key, this.flashcards, this.sessions});
+  final FlashcardRepository? flashcards;
+  final DailySessionRepository? sessions;
   @override
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> {
+class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   int _selectedIndex = 0;
   late final PracticeSession _session;
+  late final FlashcardRepository _flashcards;
   @override
   void initState() {
     super.initState();
-    _session = PracticeSession(const MockFlashcardRepository());
+    WidgetsBinding.instance.addObserver(this);
+    _flashcards =
+        widget.flashcards ?? SqfliteFlashcardRepository(AppDatabase.instance);
+    _session = PracticeSession(
+      flashcards: _flashcards,
+      sessions:
+          widget.sessions ??
+          SqfliteDailySessionRepository(AppDatabase.instance),
+    );
+    unawaited(_session.initialize());
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _session.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_session.refreshForToday());
+    }
   }
 
   @override
@@ -54,11 +80,7 @@ class _AppShellState extends State<AppShell> {
                 index: _selectedIndex,
                 children: [
                   PracticeScreen(session: _session),
-                  const PlaceholderScreen(
-                    icon: Icons.add_rounded,
-                    title: 'Add phrase',
-                    message: 'Phrase creation is coming in a future phase.',
-                  ),
+                  AddPhraseScreen(repository: _flashcards),
                   const PlaceholderScreen(
                     icon: Icons.bar_chart_rounded,
                     title: 'Statistics',
