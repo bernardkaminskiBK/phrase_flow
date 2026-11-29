@@ -43,3 +43,19 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Local inspection and debugging artifacts
+.android-screen-inspector/
+
+# Local environment files and secrets
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+**/key.properties
+**/local.properties
+
+# Optional service configuration (keep local unless intentionally shared)
+**/google-services.json
+**/GoogleService-Info.plist
