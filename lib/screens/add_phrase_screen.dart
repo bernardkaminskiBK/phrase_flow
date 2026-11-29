@@ -3,10 +3,20 @@ import 'package:flutter/material.dart';
 import '../models/flashcard.dart';
 import '../repositories/flashcard_repository.dart';
 import '../theme/app_theme.dart';
+import 'phrase_library_screen.dart';
 
 class AddPhraseScreen extends StatefulWidget {
-  const AddPhraseScreen({super.key, required this.repository});
+  const AddPhraseScreen({
+    super.key,
+    required this.repository,
+    required this.onPhraseDeleted,
+    required this.onPhraseUpdated,
+    this.initialPhrase,
+  });
   final FlashcardRepository repository;
+  final Future<void> Function(int id) onPhraseDeleted;
+  final ValueChanged<Flashcard> onPhraseUpdated;
+  final Flashcard? initialPhrase;
 
   @override
   State<AddPhraseScreen> createState() => _AddPhraseScreenState();
@@ -14,10 +24,26 @@ class AddPhraseScreen extends StatefulWidget {
 
 class _AddPhraseScreenState extends State<AddPhraseScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _hungarianController = TextEditingController();
-  final _englishController = TextEditingController();
-  final _patternController = TextEditingController();
+  late final TextEditingController _hungarianController;
+  late final TextEditingController _englishController;
+  late final TextEditingController _patternController;
   bool _isSaving = false;
+
+  bool get _isEditing => widget.initialPhrase != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _hungarianController = TextEditingController(
+      text: widget.initialPhrase?.hungarian,
+    );
+    _englishController = TextEditingController(
+      text: widget.initialPhrase?.english,
+    );
+    _patternController = TextEditingController(
+      text: widget.initialPhrase?.pattern,
+    );
+  }
 
   @override
   void dispose() {
@@ -31,19 +57,34 @@ class _AddPhraseScreenState extends State<AddPhraseScreen> {
     if (_isSaving || !_formKey.currentState!.validate()) return;
     setState(() => _isSaving = true);
     final pattern = _patternController.text.trim();
-    final result = await widget.repository.add(
-      Flashcard(
-        hungarian: _hungarianController.text.trim(),
-        english: _englishController.text.trim(),
-        pattern: pattern.isEmpty ? null : pattern,
-        createdAt: DateTime.now(),
-      ),
+    final original = widget.initialPhrase;
+    final phrase = Flashcard(
+      id: original?.id,
+      hungarian: _hungarianController.text.trim(),
+      english: _englishController.text.trim(),
+      pattern: pattern.isEmpty ? null : pattern,
+      createdAt: original?.createdAt ?? DateTime.now(),
+      lastReviewedAt: original?.lastReviewedAt,
+      nextReviewAt: original?.nextReviewAt,
+      reviewLevel: original?.reviewLevel ?? 0,
+      correctCount: original?.correctCount ?? 0,
+      incorrectCount: original?.incorrectCount ?? 0,
     );
+    final result =
+        _isEditing
+            ? await widget.repository.update(phrase)
+            : await widget.repository.add(phrase);
     if (!mounted) return;
     setState(() => _isSaving = false);
 
     if (result == AddFlashcardResult.duplicate) {
       _showMessage('This phrase is already in your library.', isError: true);
+      return;
+    }
+
+    if (_isEditing) {
+      widget.onPhraseUpdated(phrase);
+      Navigator.pop(context, true);
       return;
     }
 
@@ -53,6 +94,32 @@ class _AddPhraseScreenState extends State<AddPhraseScreen> {
     _patternController.clear();
     FocusScope.of(context).unfocus();
     _showMessage('Phrase saved to your library.');
+  }
+
+  Future<void> _openLibrary() async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder:
+            (context) => PhraseLibraryScreen(
+              repository: widget.repository,
+              onDeleted: widget.onPhraseDeleted,
+              onEdit:
+                  (phrase) => Navigator.push<bool>(
+                    context,
+                    MaterialPageRoute(
+                      builder:
+                          (context) => AddPhraseScreen(
+                            repository: widget.repository,
+                            onPhraseDeleted: widget.onPhraseDeleted,
+                            onPhraseUpdated: widget.onPhraseUpdated,
+                            initialPhrase: phrase,
+                          ),
+                    ),
+                  ),
+            ),
+      ),
+    );
   }
 
   void _showMessage(String message, {bool isError = false}) {
@@ -77,79 +144,117 @@ class _AddPhraseScreenState extends State<AddPhraseScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-    child: SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 620),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'Add phrase',
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Build your personal language library.',
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-                const SizedBox(height: 32),
-                Container(
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget build(BuildContext context) => Material(
+    color: AppColors.background,
+    child: SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 620),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
                     children: [
-                      _PhraseField(
-                        controller: _hungarianController,
-                        label: 'Hungarian',
-                        hint: 'Inkább itthon maradnék.',
-                        textInputAction: TextInputAction.next,
-                        validator: _required,
+                      if (_isEditing) ...[
+                        IconButton(
+                          onPressed: () => Navigator.pop(context),
+                          tooltip: 'Back',
+                          icon: const Icon(Icons.arrow_back_rounded),
+                        ),
+                        const SizedBox(width: 4),
+                      ],
+                      Expanded(
+                        child: Text(
+                          _isEditing ? 'Edit phrase' : 'Add phrase',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
                       ),
-                      const SizedBox(height: 20),
-                      _PhraseField(
-                        controller: _englishController,
-                        label: 'English',
-                        hint: "I'd rather stay home.",
-                        textInputAction: TextInputAction.next,
-                        validator: _required,
-                      ),
-                      const SizedBox(height: 20),
-                      _PhraseField(
-                        controller: _patternController,
-                        label: 'Pattern',
-                        optional: true,
-                        hint: "I'd rather...",
-                        textInputAction: TextInputAction.done,
-                        onSubmitted: (_) => _save(),
-                      ),
-                      const SizedBox(height: 28),
-                      FilledButton.icon(
-                        onPressed: _isSaving ? null : _save,
-                        icon:
-                            _isSaving
-                                ? const SizedBox.square(
-                                  dimension: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                                : const Icon(Icons.add_rounded),
-                        label: Text(_isSaving ? 'Saving...' : 'Save phrase'),
-                      ),
+                      if (!_isEditing)
+                        IconButton(
+                          onPressed: _openLibrary,
+                          tooltip: 'Phrase library',
+                          icon: const Icon(
+                            Icons.library_books_outlined,
+                            color: AppColors.accent,
+                          ),
+                        ),
                     ],
                   ),
-                ),
-              ],
+                  const SizedBox(height: 6),
+                  Text(
+                    _isEditing
+                        ? 'Update the phrase without losing its learning history.'
+                        : 'Build your personal language library.',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: 32),
+                  Container(
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _PhraseField(
+                          controller: _hungarianController,
+                          label: 'Hungarian',
+                          hint: 'Inkább itthon maradnék.',
+                          textInputAction: TextInputAction.next,
+                          validator: _required,
+                        ),
+                        const SizedBox(height: 20),
+                        _PhraseField(
+                          controller: _englishController,
+                          label: 'English',
+                          hint: "I'd rather stay home.",
+                          textInputAction: TextInputAction.next,
+                          validator: _required,
+                        ),
+                        const SizedBox(height: 20),
+                        _PhraseField(
+                          controller: _patternController,
+                          label: 'Pattern',
+                          optional: true,
+                          hint: "I'd rather...",
+                          textInputAction: TextInputAction.done,
+                          onSubmitted: (_) => _save(),
+                        ),
+                        const SizedBox(height: 28),
+                        FilledButton.icon(
+                          onPressed: _isSaving ? null : _save,
+                          icon:
+                              _isSaving
+                                  ? const SizedBox.square(
+                                    dimension: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                  : Icon(
+                                    _isEditing
+                                        ? Icons.check_rounded
+                                        : Icons.add_rounded,
+                                  ),
+                          label: Text(
+                            _isSaving
+                                ? 'Saving...'
+                                : _isEditing
+                                ? 'Save changes'
+                                : 'Save phrase',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

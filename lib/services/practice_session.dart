@@ -24,6 +24,8 @@ class PracticeSession extends ChangeNotifier {
 
   final List<Flashcard> _queue = [];
   DailySession? _dailySession;
+  DailySession? _completedSessionBeforeReplay;
+  bool _isBonusReplay = false;
   bool _isLoading = true;
   bool _isRevealed = false;
   bool _isSaving = false;
@@ -70,9 +72,21 @@ class PracticeSession extends ChangeNotifier {
         await _sessions.save(session);
       }
       _dailySession = session;
+      _completedSessionBeforeReplay = null;
+      _isBonusReplay = false;
       _queue
         ..clear()
         ..addAll(await _flashcards.getByIds(session.queueIds));
+      final existingQueueIds = _queue.map((card) => card.id!).toSet();
+      final missingIds =
+          session.queueIds
+              .where((id) => !existingQueueIds.contains(id))
+              .toSet();
+      if (missingIds.isNotEmpty) {
+        session = _withoutIds(session, missingIds);
+        _dailySession = session;
+        await _sessions.save(session);
+      }
       _isRevealed = false;
     } catch (_) {
       _errorMessage = 'Could not load today’s practice session.';
@@ -100,8 +114,10 @@ class PracticeSession extends ChangeNotifier {
     _isRevealed = false;
     notifyListeners();
     try {
-      await _flashcards.recordIncorrect(card.id!);
-      await _sessions.save(_dailySession!);
+      if (!_isBonusReplay) {
+        await _flashcards.recordIncorrect(card.id!);
+        await _sessions.save(_dailySession!);
+      }
     } finally {
       _isSaving = false;
     }
@@ -123,11 +139,80 @@ class PracticeSession extends ChangeNotifier {
     final now = _now();
     final nextReview = DateTime(now.year, now.month, now.day + 1);
     try {
-      await _flashcards.recordCorrect(card.id!, now, nextReview);
-      await _sessions.save(_dailySession!);
+      if (!_isBonusReplay) {
+        await _flashcards.recordCorrect(card.id!, now, nextReview);
+        await _sessions.save(_dailySession!);
+      }
     } finally {
       _isSaving = false;
     }
+  }
+
+  Future<void> removeDeletedCard(int id) async {
+    final session = _dailySession;
+    if (session == null || !session.selectedIds.contains(id)) return;
+    _queue.removeWhere((card) => card.id == id);
+    _dailySession = _withoutIds(session, {id});
+    _isRevealed = false;
+    notifyListeners();
+    if (_isBonusReplay && _completedSessionBeforeReplay != null) {
+      _completedSessionBeforeReplay = _withoutIds(
+        _completedSessionBeforeReplay!,
+        {id},
+      );
+      await _sessions.save(_completedSessionBeforeReplay!);
+    } else {
+      await _sessions.save(_dailySession!);
+    }
+  }
+
+  Future<void> startBonusReplay() async {
+    final session = _dailySession;
+    if (session == null || !session.isComplete || session.selectedIds.isEmpty) {
+      return;
+    }
+    _isLoading = true;
+    notifyListeners();
+    final cards = await _flashcards.getByIds(session.selectedIds);
+    final ids = cards.map((card) => card.id!).toList();
+    _completedSessionBeforeReplay ??= session;
+    _isBonusReplay = true;
+    _queue
+      ..clear()
+      ..addAll(cards);
+    _dailySession = DailySession(
+      date: session.date,
+      selectedIds: ids,
+      queueIds: [...ids],
+      completedIds: const [],
+    );
+    _isRevealed = false;
+    _isLoading = false;
+    notifyListeners();
+  }
+
+  void updateEditedCard(Flashcard phrase) {
+    final index = _queue.indexWhere((card) => card.id == phrase.id);
+    if (index == -1) return;
+    _queue[index] = phrase;
+    notifyListeners();
+  }
+
+  DailySession _withoutIds(DailySession session, Set<int> ids) {
+    final selected =
+        session.selectedIds.where((id) => !ids.contains(id)).toList();
+    final queue = session.queueIds.where((id) => !ids.contains(id)).toList();
+    final completed =
+        session.completedIds.where((id) => !ids.contains(id)).toList();
+    return DailySession(
+      date: session.date,
+      selectedIds: selected,
+      queueIds: queue,
+      completedIds: completed,
+      correctAttempts: session.correctAttempts,
+      incorrectAttempts: session.incorrectAttempts,
+      isComplete: queue.isEmpty,
+    );
   }
 
   bool get _canAnswer => !isComplete && _isRevealed && !_isSaving;

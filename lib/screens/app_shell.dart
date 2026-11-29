@@ -6,11 +6,12 @@ import 'package:flutter/services.dart';
 import '../database/app_database.dart';
 import '../repositories/daily_session_repository.dart';
 import '../repositories/flashcard_repository.dart';
+import '../repositories/statistics_repository.dart';
 import '../services/practice_session.dart';
 import '../theme/app_theme.dart';
 import 'add_phrase_screen.dart';
-import 'placeholder_screen.dart';
 import 'practice_screen.dart';
+import 'statistics_screen.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key, this.flashcards, this.sessions});
@@ -24,12 +25,14 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   int _selectedIndex = 0;
   late final PracticeSession _session;
   late final FlashcardRepository _flashcards;
+  late final StatisticsRepository _statistics;
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _flashcards =
         widget.flashcards ?? SqfliteFlashcardRepository(AppDatabase.instance);
+    _statistics = SqfliteStatisticsRepository(AppDatabase.instance);
     _session = PracticeSession(
       flashcards: _flashcards,
       sessions:
@@ -80,11 +83,14 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                 index: _selectedIndex,
                 children: [
                   PracticeScreen(session: _session),
-                  AddPhraseScreen(repository: _flashcards),
-                  const PlaceholderScreen(
-                    icon: Icons.bar_chart_rounded,
-                    title: 'Statistics',
-                    message: 'Your learning insights will appear here.',
+                  AddPhraseScreen(
+                    repository: _flashcards,
+                    onPhraseDeleted: _session.removeDeletedCard,
+                    onPhraseUpdated: _session.updateEditedCard,
+                  ),
+                  StatisticsScreen(
+                    repository: _statistics,
+                    active: _selectedIndex == 2,
                   ),
                 ],
               ),

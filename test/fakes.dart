@@ -22,6 +22,25 @@ class FakeFlashcardRepository implements FlashcardRepository {
   }
 
   @override
+  Future<AddFlashcardResult> update(Flashcard flashcard) async {
+    final duplicate = cards.any(
+      (card) =>
+          card.id != flashcard.id &&
+          card.hungarian == flashcard.hungarian &&
+          card.english == flashcard.english,
+    );
+    if (duplicate) return AddFlashcardResult.duplicate;
+    final index = cards.indexWhere((card) => card.id == flashcard.id);
+    cards[index] = flashcard;
+    return AddFlashcardResult.saved;
+  }
+
+  @override
+  Future<void> delete(int id) async {
+    cards.removeWhere((card) => card.id == id);
+  }
+
+  @override
   Future<List<Flashcard>> getAll() async => [...cards];
 
   @override

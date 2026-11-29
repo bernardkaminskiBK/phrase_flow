@@ -27,6 +27,9 @@ class Flashcard {
 
   Flashcard copyWith({
     int? id,
+    String? hungarian,
+    String? english,
+    String? pattern,
     DateTime? lastReviewedAt,
     DateTime? nextReviewAt,
     int? reviewLevel,
@@ -34,9 +37,9 @@ class Flashcard {
     int? incorrectCount,
   }) => Flashcard(
     id: id ?? this.id,
-    hungarian: hungarian,
-    english: english,
-    pattern: pattern,
+    hungarian: hungarian ?? this.hungarian,
+    english: english ?? this.english,
+    pattern: pattern ?? this.pattern,
     createdAt: createdAt,
     lastReviewedAt: lastReviewedAt ?? this.lastReviewedAt,
     nextReviewAt: nextReviewAt ?? this.nextReviewAt,

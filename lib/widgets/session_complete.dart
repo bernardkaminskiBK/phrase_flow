@@ -6,9 +6,11 @@ class SessionComplete extends StatelessWidget {
     super.key,
     required this.completedCards,
     required this.totalAttempts,
+    required this.onReplay,
   });
   final int completedCards;
   final int totalAttempts;
+  final VoidCallback onReplay;
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(28),
@@ -52,6 +54,12 @@ class SessionComplete extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(child: _Stat(value: '$totalAttempts', label: 'Attempts')),
           ],
+        ),
+        const SizedBox(height: 26),
+        FilledButton.icon(
+          onPressed: onReplay,
+          icon: const Icon(Icons.replay_rounded),
+          label: const Text('Practice again'),
         ),
       ],
     ),

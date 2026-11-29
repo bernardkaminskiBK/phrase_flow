@@ -54,6 +54,8 @@ void main() {
       find.widgetWithText(TextFormField, "I'd rather stay home."),
       'A new English sentence',
     );
+    await tester.ensureVisible(find.text('Save phrase'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Save phrase'));
     await tester.pumpAndSettle();
 

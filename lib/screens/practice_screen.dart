@@ -60,6 +60,10 @@ class PracticeScreen extends StatelessWidget {
                                     key: const ValueKey('complete'),
                                     completedCards: session.completedCards,
                                     totalAttempts: session.totalAttempts,
+                                    onReplay:
+                                        () => unawaited(
+                                          session.startBonusReplay(),
+                                        ),
                                   )
                                   : PracticeCard(
                                     key: ValueKey(session.currentCard),

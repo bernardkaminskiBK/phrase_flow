@@ -44,4 +44,57 @@ void main() {
     expect(flashcards.cards.first.reviewLevel, 1);
     expect(flashcards.cards.first.nextReviewAt, DateTime(2026, 11, 30));
   });
+
+  test('deleting a selected phrase updates queue and denominator', () async {
+    final flashcards = FakeFlashcardRepository(testCards());
+    final sessions = FakeDailySessionRepository();
+    final practice = PracticeSession(
+      flashcards: flashcards,
+      sessions: sessions,
+      now: () => DateTime(2026, 11, 29, 12),
+    );
+    await practice.initialize();
+    final deletedId = practice.currentCard!.id!;
+
+    await flashcards.delete(deletedId);
+    await practice.removeDeletedCard(deletedId);
+
+    expect(practice.totalCards, 9);
+    expect(practice.completedCards, 0);
+    expect(practice.currentCard!.id, isNot(deletedId));
+    expect(
+      sessions.sessions.values.single.selectedIds,
+      isNot(contains(deletedId)),
+    );
+    expect(
+      sessions.sessions.values.single.queueIds,
+      isNot(contains(deletedId)),
+    );
+  });
+
+  test('bonus replay does not change persisted review progress', () async {
+    final flashcards = FakeFlashcardRepository(testCards());
+    final sessions = FakeDailySessionRepository();
+    final practice = PracticeSession(
+      flashcards: flashcards,
+      sessions: sessions,
+      now: () => DateTime(2026, 11, 29, 12),
+    );
+    await practice.initialize();
+    for (var index = 0; index < 10; index++) {
+      practice.reveal();
+      await practice.markGotIt();
+    }
+    final persisted = sessions.sessions.values.single;
+    final correctBeforeReplay = flashcards.cards.first.correctCount;
+
+    await practice.startBonusReplay();
+    practice.reveal();
+    await practice.markGotIt();
+
+    expect(practice.completedCards, 1);
+    expect(flashcards.cards.first.correctCount, correctBeforeReplay);
+    expect(sessions.sessions.values.single, same(persisted));
+    expect(sessions.sessions.values.single.isComplete, isTrue);
+  });
 }

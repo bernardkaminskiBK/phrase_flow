@@ -9,6 +9,8 @@ abstract interface class FlashcardRepository {
   Future<List<Flashcard>> getAll();
   Future<List<Flashcard>> getByIds(List<int> ids);
   Future<AddFlashcardResult> add(Flashcard flashcard);
+  Future<AddFlashcardResult> update(Flashcard flashcard);
+  Future<void> delete(int id);
   Future<void> recordIncorrect(int id);
   Future<void> recordCorrect(
     int id,
@@ -60,6 +62,29 @@ class SqfliteFlashcardRepository implements FlashcardRepository {
       if (error.isUniqueConstraintError()) return AddFlashcardResult.duplicate;
       rethrow;
     }
+  }
+
+  @override
+  Future<AddFlashcardResult> update(Flashcard flashcard) async {
+    final database = await _appDatabase.database;
+    try {
+      await database.update(
+        'flashcards',
+        flashcard.toMap()..remove('id'),
+        where: 'id = ?',
+        whereArgs: [flashcard.id],
+      );
+      return AddFlashcardResult.saved;
+    } on DatabaseException catch (error) {
+      if (error.isUniqueConstraintError()) return AddFlashcardResult.duplicate;
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> delete(int id) async {
+    final database = await _appDatabase.database;
+    await database.delete('flashcards', where: 'id = ?', whereArgs: [id]);
   }
 
   @override
