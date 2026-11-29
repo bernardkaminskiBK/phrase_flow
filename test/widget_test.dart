@@ -19,6 +19,9 @@ void main() {
       PhraseFlowApp(flashcards: flashcards, sessions: sessions),
     );
     await tester.pumpAndSettle();
+    expect(find.text('Choose today’s practice'), findsOneWidget);
+    await tester.tap(find.text('Full practice'));
+    await tester.pumpAndSettle();
     expect(find.text('0 / 10'), findsOneWidget);
     expect(find.text('Hungarian 1'), findsOneWidget);
     await tester.tap(find.text('Reveal answer'));

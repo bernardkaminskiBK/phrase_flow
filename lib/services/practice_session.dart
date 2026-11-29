@@ -5,6 +5,7 @@ import '../models/flashcard.dart';
 import '../repositories/daily_session_repository.dart';
 import '../repositories/flashcard_repository.dart';
 import 'daily_session_generator.dart';
+import 'practice_config.dart';
 
 class PracticeSession extends ChangeNotifier {
   PracticeSession({
@@ -29,6 +30,7 @@ class PracticeSession extends ChangeNotifier {
   bool _isLoading = true;
   bool _isRevealed = false;
   bool _isSaving = false;
+  bool _needsSessionChoice = false;
   String? _errorMessage;
 
   Flashcard? get currentCard => _queue.isEmpty ? null : _queue.first;
@@ -37,6 +39,7 @@ class PracticeSession extends ChangeNotifier {
   int get totalAttempts => _dailySession?.totalAttempts ?? 0;
   bool get isLoading => _isLoading;
   bool get isRevealed => _isRevealed;
+  bool get needsSessionChoice => _needsSessionChoice;
   bool get isComplete => _dailySession?.isComplete ?? false;
   bool get isEmptySession => _dailySession != null && totalCards == 0;
   String? get errorMessage => _errorMessage;
@@ -54,23 +57,12 @@ class PracticeSession extends ChangeNotifier {
     try {
       var session = await _sessions.getForDate(today);
       if (session == null) {
-        final library = await _flashcards.getAll();
-        final isInitialSession = !await _sessions.hasAnySession();
-        final selected = _generator.generate(
-          library: library,
-          now: _now(),
-          isInitialSession: isInitialSession,
-        );
-        final ids = selected.map((card) => card.id!).toList();
-        session = DailySession(
-          date: today,
-          selectedIds: ids,
-          queueIds: [...ids],
-          completedIds: const [],
-          isComplete: ids.isEmpty,
-        );
-        await _sessions.save(session);
+        _dailySession = null;
+        _queue.clear();
+        _needsSessionChoice = true;
+        return;
       }
+      _needsSessionChoice = false;
       _dailySession = session;
       _completedSessionBeforeReplay = null;
       _isBonusReplay = false;
@@ -90,6 +82,48 @@ class PracticeSession extends ChangeNotifier {
       _isRevealed = false;
     } catch (_) {
       _errorMessage = 'Could not load today’s practice session.';
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> createTodaySession(int practiceLimit) async {
+    if (!_needsSessionChoice ||
+        (practiceLimit != quickPracticeLimit &&
+            practiceLimit != dailyPracticeLimit)) {
+      return;
+    }
+    _isLoading = true;
+    notifyListeners();
+    try {
+      final library = await _flashcards.getAll();
+      final isInitialSession = !await _sessions.hasAnySession();
+      final selected = _generator.generate(
+        library: library,
+        now: _now(),
+        isInitialSession: isInitialSession,
+        practiceLimit: practiceLimit,
+        newPhraseLimit:
+            practiceLimit == quickPracticeLimit
+                ? quickNewPhraseLimit
+                : dailyNewPhraseLimit,
+      );
+      final ids = selected.map((card) => card.id!).toList();
+      final session = DailySession(
+        date: _dateKey(_now()),
+        selectedIds: ids,
+        queueIds: [...ids],
+        completedIds: const [],
+        isComplete: ids.isEmpty,
+      );
+      await _sessions.save(session);
+      _dailySession = session;
+      _queue
+        ..clear()
+        ..addAll(selected);
+      _needsSessionChoice = false;
+      _isRevealed = false;
     } finally {
       _isLoading = false;
       notifyListeners();

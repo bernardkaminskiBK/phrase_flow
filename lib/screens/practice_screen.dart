@@ -6,6 +6,7 @@ import '../theme/app_theme.dart';
 import '../widgets/practice_card.dart';
 import '../widgets/practice_empty_state.dart';
 import '../widgets/session_complete.dart';
+import '../widgets/session_length_chooser.dart';
 import '../widgets/session_progress.dart';
 
 class PracticeScreen extends StatelessWidget {
@@ -29,8 +30,12 @@ class PracticeScreen extends StatelessWidget {
                       children: [
                         const _Header(),
                         const SizedBox(height: 32),
-                        SessionProgress(session: session),
-                        SizedBox(height: constraints.maxHeight < 650 ? 20 : 32),
+                        if (!session.needsSessionChoice) ...[
+                          SessionProgress(session: session),
+                          SizedBox(
+                            height: constraints.maxHeight < 650 ? 20 : 32,
+                          ),
+                        ],
                         AnimatedSwitcher(
                           duration: const Duration(milliseconds: 300),
                           layoutBuilder: (currentChild, previousChildren) {
@@ -50,6 +55,14 @@ class PracticeScreen extends StatelessWidget {
                                     key: const ValueKey('error'),
                                     message: session.errorMessage!,
                                     onRetry: session.initialize,
+                                  )
+                                  : session.needsSessionChoice
+                                  ? SessionLengthChooser(
+                                    key: const ValueKey('session-choice'),
+                                    onSelected:
+                                        (limit) => unawaited(
+                                          session.createTodaySession(limit),
+                                        ),
                                   )
                                   : session.isEmptySession
                                   ? const PracticeEmptyState(

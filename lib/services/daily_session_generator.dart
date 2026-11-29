@@ -8,10 +8,12 @@ class DailySessionGenerator {
     required List<Flashcard> library,
     required DateTime now,
     bool isInitialSession = false,
+    int practiceLimit = dailyPracticeLimit,
+    int newPhraseLimit = dailyNewPhraseLimit,
   }) {
     if (isInitialSession) {
       final initial = [...library]..sort(_byCreation);
-      return initial.take(dailyPracticeLimit).toList();
+      return initial.take(practiceLimit).toList();
     }
 
     final startOfTomorrow = DateTime(now.year, now.month, now.day + 1);
@@ -26,14 +28,12 @@ class DailySessionGenerator {
             return byDue != 0 ? byDue : _byCreation(left, right);
           });
 
-    final selected = due.take(dailyPracticeLimit).toList();
-    final availableSlots = dailyPracticeLimit - selected.length;
+    final selected = due.take(practiceLimit).toList();
+    final availableSlots = practiceLimit - selected.length;
     if (availableSlots == 0) return selected;
 
     final newLimit =
-        availableSlots < dailyNewPhraseLimit
-            ? availableSlots
-            : dailyNewPhraseLimit;
+        availableSlots < newPhraseLimit ? availableSlots : newPhraseLimit;
     final newCards =
         library.where((card) => card.isNew).toList()..sort(_byCreation);
     selected.addAll(_selectGroupedNewCards(newCards, newLimit));
