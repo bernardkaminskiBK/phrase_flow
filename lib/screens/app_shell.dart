@@ -63,6 +63,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       statusBarColor: AppColors.surface,
       statusBarIconBrightness: Brightness.light,
       statusBarBrightness: Brightness.dark,
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarDividerColor: Colors.transparent,
+      systemNavigationBarIconBrightness: Brightness.light,
+      systemNavigationBarContrastEnforced: false,
     ),
     child: Scaffold(
       extendBody: true,
