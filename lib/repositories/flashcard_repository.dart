@@ -11,6 +11,8 @@ abstract interface class FlashcardRepository {
   Future<AddFlashcardResult> add(Flashcard flashcard);
   Future<AddFlashcardResult> update(Flashcard flashcard);
   Future<void> delete(int id);
+  Future<void> updateGroup(int id, PhraseGroup group);
+  Future<void> recordCompletedSession();
   Future<void> recordIncorrect(int id);
   Future<void> recordCorrect(
     int id,
@@ -85,6 +87,25 @@ class SqfliteFlashcardRepository implements FlashcardRepository {
   Future<void> delete(int id) async {
     final database = await _appDatabase.database;
     await database.delete('flashcards', where: 'id = ?', whereArgs: [id]);
+  }
+
+  @override
+  Future<void> updateGroup(int id, PhraseGroup group) async {
+    final database = await _appDatabase.database;
+    await database.update(
+      'flashcards',
+      {'phrase_group': group.name},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  @override
+  Future<void> recordCompletedSession() async {
+    final database = await _appDatabase.database;
+    await database.rawUpdate(
+      'UPDATE practice_stats SET completed_sessions = completed_sessions + 1 WHERE id = 1',
+    );
   }
 
   @override

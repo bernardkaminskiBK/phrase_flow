@@ -69,6 +69,7 @@ class _AddPhraseScreenState extends State<AddPhraseScreen> {
       reviewLevel: original?.reviewLevel ?? 0,
       correctCount: original?.correctCount ?? 0,
       incorrectCount: original?.incorrectCount ?? 0,
+      group: original?.group ?? PhraseGroup.unassigned,
     );
     final result =
         _isEditing

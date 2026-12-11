@@ -1,3 +1,18 @@
+enum PhraseGroup {
+  unassigned('Unassigned'),
+  learning('Learning'),
+  review('Review'),
+  mastered('Mastered');
+
+  const PhraseGroup(this.label);
+  final String label;
+
+  static PhraseGroup fromDatabase(Object? value) => values.firstWhere(
+    (group) => group.name == value,
+    orElse: () => PhraseGroup.unassigned,
+  );
+}
+
 class Flashcard {
   const Flashcard({
     this.id,
@@ -10,6 +25,7 @@ class Flashcard {
     this.reviewLevel = 0,
     this.correctCount = 0,
     this.incorrectCount = 0,
+    this.group = PhraseGroup.unassigned,
   });
 
   final int? id;
@@ -22,6 +38,7 @@ class Flashcard {
   final int reviewLevel;
   final int correctCount;
   final int incorrectCount;
+  final PhraseGroup group;
 
   bool get isNew => lastReviewedAt == null;
 
@@ -35,6 +52,7 @@ class Flashcard {
     int? reviewLevel,
     int? correctCount,
     int? incorrectCount,
+    PhraseGroup? group,
   }) => Flashcard(
     id: id ?? this.id,
     hungarian: hungarian ?? this.hungarian,
@@ -46,6 +64,7 @@ class Flashcard {
     reviewLevel: reviewLevel ?? this.reviewLevel,
     correctCount: correctCount ?? this.correctCount,
     incorrectCount: incorrectCount ?? this.incorrectCount,
+    group: group ?? this.group,
   );
 
   Map<String, Object?> toMap() => {
@@ -59,6 +78,7 @@ class Flashcard {
     'review_level': reviewLevel,
     'correct_count': correctCount,
     'incorrect_count': incorrectCount,
+    'phrase_group': group.name,
   };
 
   factory Flashcard.fromMap(Map<String, Object?> map) => Flashcard(
@@ -72,6 +92,7 @@ class Flashcard {
     reviewLevel: map['review_level'] as int,
     correctCount: map['correct_count'] as int,
     incorrectCount: map['incorrect_count'] as int,
+    group: PhraseGroup.fromDatabase(map['phrase_group']),
   );
 
   static DateTime? _dateFrom(Object? value) =>

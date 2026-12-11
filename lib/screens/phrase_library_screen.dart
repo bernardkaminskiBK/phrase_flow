@@ -23,16 +23,18 @@ class PhraseLibraryScreen extends StatefulWidget {
 class _PhraseLibraryScreenState extends State<PhraseLibraryScreen> {
   List<Flashcard> _all = [];
   String _query = '';
+  PhraseGroup? _groupFilter;
   bool _loading = true;
 
   List<Flashcard> get _visible {
     final query = _query.trim().toLowerCase();
-    if (query.isEmpty) return _all;
     return _all
         .where(
           (phrase) =>
-              phrase.hungarian.toLowerCase().contains(query) ||
-              phrase.english.toLowerCase().contains(query),
+              (_groupFilter == null || phrase.group == _groupFilter) &&
+              (query.isEmpty ||
+                  phrase.hungarian.toLowerCase().contains(query) ||
+                  phrase.english.toLowerCase().contains(query)),
         )
         .toList();
   }
@@ -85,6 +87,38 @@ class _PhraseLibraryScreenState extends State<PhraseLibraryScreen> {
     await _load();
   }
 
+  Future<void> _move(Flashcard phrase, PhraseGroup group) async {
+    if (group == PhraseGroup.learning &&
+        phrase.group != group &&
+        _all.where((item) => item.group == PhraseGroup.learning).length >= 5) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: AppColors.surfaceRaised,
+          behavior: SnackBarBehavior.floating,
+          content: const Row(
+            children: [
+              Icon(Icons.info_outline_rounded, color: AppColors.accent),
+              SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'Learning can contain at most 5 phrases.',
+                  style: TextStyle(
+                    color: AppColors.accent,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      return;
+    }
+    await widget.repository.updateGroup(phrase.id!, group);
+    await _load();
+  }
+
   @override
   Widget build(BuildContext context) {
     final phrases = _visible;
@@ -104,7 +138,9 @@ class _PhraseLibraryScreenState extends State<PhraseLibraryScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '${_all.length} stored phrases',
+                    _groupFilter == null && _query.trim().isEmpty
+                        ? '${_all.length} stored phrases'
+                        : '${phrases.length} of ${_all.length} phrases',
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                   const SizedBox(height: 16),
@@ -114,6 +150,27 @@ class _PhraseLibraryScreenState extends State<PhraseLibraryScreen> {
                       hintText: 'Search Hungarian or English',
                       prefixIcon: Icon(Icons.search_rounded),
                     ),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<PhraseGroup?>(
+                    value: _groupFilter,
+                    decoration: const InputDecoration(
+                      labelText: 'Filter by category',
+                      prefixIcon: Icon(Icons.filter_list_rounded),
+                    ),
+                    items: [
+                      const DropdownMenuItem<PhraseGroup?>(
+                        value: null,
+                        child: Text('All categories'),
+                      ),
+                      ...PhraseGroup.values.map(
+                        (group) => DropdownMenuItem<PhraseGroup?>(
+                          value: group,
+                          child: Text(group.label),
+                        ),
+                      ),
+                    ],
+                    onChanged: (group) => setState(() => _groupFilter = group),
                   ),
                 ],
               ),
@@ -140,6 +197,7 @@ class _PhraseLibraryScreenState extends State<PhraseLibraryScreen> {
                             phrase: phrase,
                             onEdit: () => _edit(phrase),
                             onDelete: () => _delete(phrase),
+                            onGroupChanged: (group) => _move(phrase, group),
                           );
                         },
                       ),
@@ -158,10 +216,12 @@ class _PhraseTile extends StatelessWidget {
     required this.phrase,
     required this.onEdit,
     required this.onDelete,
+    required this.onGroupChanged,
   });
   final Flashcard phrase;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
+  final ValueChanged<PhraseGroup> onGroupChanged;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -198,6 +258,26 @@ class _PhraseTile extends StatelessWidget {
                   ),
                 ),
               ],
+              const SizedBox(height: 12),
+              DropdownButtonFormField<PhraseGroup>(
+                value: phrase.group,
+                decoration: const InputDecoration(
+                  labelText: 'Category',
+                  isDense: true,
+                ),
+                items:
+                    PhraseGroup.values
+                        .map(
+                          (group) => DropdownMenuItem(
+                            value: group,
+                            child: Text(group.label),
+                          ),
+                        )
+                        .toList(),
+                onChanged: (group) {
+                  if (group != null) onGroupChanged(group);
+                },
+              ),
             ],
           ),
         ),

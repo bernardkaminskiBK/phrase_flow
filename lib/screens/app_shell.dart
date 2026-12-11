@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../database/app_database.dart';
-import '../repositories/daily_session_repository.dart';
 import '../repositories/flashcard_repository.dart';
 import '../repositories/statistics_repository.dart';
 import '../services/practice_session.dart';
@@ -14,9 +13,8 @@ import 'practice_screen.dart';
 import 'statistics_screen.dart';
 
 class AppShell extends StatefulWidget {
-  const AppShell({super.key, this.flashcards, this.sessions});
+  const AppShell({super.key, this.flashcards});
   final FlashcardRepository? flashcards;
-  final DailySessionRepository? sessions;
   @override
   State<AppShell> createState() => _AppShellState();
 }
@@ -34,12 +32,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     _flashcards =
         widget.flashcards ?? SqfliteFlashcardRepository(AppDatabase.instance);
     _statistics = SqfliteStatisticsRepository(AppDatabase.instance);
-    _session = PracticeSession(
-      flashcards: _flashcards,
-      sessions:
-          widget.sessions ??
-          SqfliteDailySessionRepository(AppDatabase.instance),
-    );
+    _session = PracticeSession(flashcards: _flashcards);
     unawaited(_session.initialize());
   }
 
@@ -53,7 +46,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      unawaited(_session.refreshForToday());
+      unawaited(_session.refresh());
     }
   }
 
@@ -63,10 +56,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       statusBarColor: AppColors.surface,
       statusBarIconBrightness: Brightness.light,
       statusBarBrightness: Brightness.dark,
-      systemNavigationBarColor: Colors.transparent,
-      systemNavigationBarDividerColor: Colors.transparent,
-      systemNavigationBarIconBrightness: Brightness.light,
-      systemNavigationBarContrastEnforced: false,
+      // systemNavigationBarColor: Colors.transparent,
+      // systemNavigationBarDividerColor: Colors.transparent,
+      // systemNavigationBarIconBrightness: Brightness.light,
+      // systemNavigationBarContrastEnforced: false,
     ),
     child: Scaffold(
       extendBody: true,
@@ -110,8 +103,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         selectedIndex: _selectedIndex,
-        onDestinationSelected:
-            (index) => setState(() => _selectedIndex = index),
+        onDestinationSelected: (index) {
+          setState(() => _selectedIndex = index);
+          if (index == 0) unawaited(_session.refresh());
+        },
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.auto_awesome_outlined),

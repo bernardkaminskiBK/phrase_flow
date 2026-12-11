@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../models/flashcard.dart';
 import '../models/statistics_snapshot.dart';
 import '../repositories/statistics_repository.dart';
 import '../theme/app_theme.dart';
@@ -50,7 +51,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
           return RefreshIndicator(
             onRefresh: () async => _load(),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(24, 24, 24, 70),
+              padding: const EdgeInsets.fromLTRB(24, 24, 24, 90),
               children: [
                 Text(
                   'Statistics',
@@ -58,25 +59,25 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'A clear view of your learning rhythm.',
+                  'A simple view of your practice — no deadlines or backlog.',
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 28),
                 _Section(
-                  title: 'Today',
+                  title: 'Practice',
                   child: Row(
                     children: [
                       Expanded(
                         child: _Metric(
-                          value: '${data.todayCompleted} / ${data.todayTotal}',
-                          label: 'Completed',
+                          value: '${data.completedSessions}',
+                          label: 'Sessions',
                         ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: _Metric(
-                          value: '${data.accuracy}%',
-                          label: 'Recall rate',
+                          value: '${data.answerAttempts}',
+                          label: 'Answers',
                         ),
                       ),
                     ],
@@ -84,41 +85,17 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                 ),
                 const SizedBox(height: 18),
                 _Section(
-                  title: 'Phrase library',
-                  child: Row(
+                  title: 'Phrase library · ${data.libraryTotal}',
+                  child: Column(
                     children: [
-                      Expanded(
-                        child: _Metric(
-                          value: '${data.libraryTotal}',
-                          label: 'Total',
+                      for (final group in PhraseGroup.values)
+                        _GroupRow(
+                          group: group,
+                          count: data.count(group),
+                          total: data.libraryTotal,
                         ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _Metric(
-                          value: '${data.newPhrases}',
-                          label: 'New',
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _Metric(
-                          value: '${data.duePhrases}',
-                          label: 'Due',
-                        ),
-                      ),
                     ],
                   ),
-                ),
-                const SizedBox(height: 18),
-                _Section(
-                  title: 'Last 7 days',
-                  child: _ActivityChart(days: data.activity),
-                ),
-                const SizedBox(height: 18),
-                _Section(
-                  title: 'Needs attention',
-                  child: _AttentionList(phrases: data.needsAttention),
                 ),
               ],
             ),
@@ -158,7 +135,7 @@ class _Metric extends StatelessWidget {
   final String label;
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 8),
+    padding: const EdgeInsets.symmetric(vertical: 17, horizontal: 8),
     decoration: BoxDecoration(
       color: AppColors.surfaceRaised,
       borderRadius: BorderRadius.circular(14),
@@ -178,119 +155,32 @@ class _Metric extends StatelessWidget {
   );
 }
 
-class _ActivityChart extends StatelessWidget {
-  const _ActivityChart({required this.days});
-  final List<DailyActivity> days;
+class _GroupRow extends StatelessWidget {
+  const _GroupRow({
+    required this.group,
+    required this.count,
+    required this.total,
+  });
+  final PhraseGroup group;
+  final int count;
+  final int total;
   @override
-  Widget build(BuildContext context) {
-    final maxValue = days.fold<int>(
-      1,
-      (max, day) => day.completed > max ? day.completed : max,
-    );
-    const labels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-    return SizedBox(
-      height: 150,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children:
-            days.map((day) {
-              final height = 14 + (day.completed / maxValue * 76);
-              return Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    Text(
-                      '${day.completed}',
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                    const SizedBox(height: 6),
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 350),
-                      height: height,
-                      width: 18,
-                      decoration: BoxDecoration(
-                        color:
-                            day.completed == 0
-                                ? AppColors.surfaceRaised
-                                : AppColors.accent,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                    ),
-                    const SizedBox(height: 7),
-                    Text(
-                      labels[day.date.weekday - 1],
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                  ],
-                ),
-              );
-            }).toList(),
-      ),
-    );
-  }
-}
-
-class _AttentionList extends StatelessWidget {
-  const _AttentionList({required this.phrases});
-  final List<AttentionPhrase> phrases;
-  @override
-  Widget build(BuildContext context) {
-    if (phrases.isEmpty) {
-      return Text(
-        'Nothing needs extra attention yet.',
-        style: Theme.of(context).textTheme.bodyMedium,
-      );
-    }
-    return Column(
-      children:
-          phrases.indexed.map((entry) {
-            final phrase = entry.$2;
-            return Padding(
-              padding: EdgeInsets.only(
-                bottom: entry.$1 == phrases.length - 1 ? 0 : 16,
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: AppColors.danger.withValues(alpha: 0.1),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Text(
-                      '${phrase.incorrectCount}',
-                      style: const TextStyle(
-                        color: AppColors.danger,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          phrase.hungarian,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          phrase.english,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodyMedium,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            );
-          }).toList(),
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 15),
+    child: Column(
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [Text(group.label), Text('$count')],
+        ),
+        const SizedBox(height: 7),
+        LinearProgressIndicator(
+          value: total == 0 ? 0 : count / total,
+          minHeight: 6,
+          borderRadius: BorderRadius.circular(6),
+          backgroundColor: AppColors.surfaceRaised,
+        ),
+      ],
+    ),
+  );
 }

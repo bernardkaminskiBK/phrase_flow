@@ -8,6 +8,7 @@ class FakeFlashcardRepository implements FlashcardRepository {
 
   final List<Flashcard> cards;
   int _nextId = 1000;
+  int completedSessions = 0;
 
   @override
   Future<AddFlashcardResult> add(Flashcard flashcard) async {
@@ -39,6 +40,15 @@ class FakeFlashcardRepository implements FlashcardRepository {
   Future<void> delete(int id) async {
     cards.removeWhere((card) => card.id == id);
   }
+
+  @override
+  Future<void> updateGroup(int id, PhraseGroup group) async {
+    final index = cards.indexWhere((card) => card.id == id);
+    cards[index] = cards[index].copyWith(group: group);
+  }
+
+  @override
+  Future<void> recordCompletedSession() async => completedSessions++;
 
   @override
   Future<List<Flashcard>> getAll() async => [...cards];
@@ -95,5 +105,6 @@ List<Flashcard> testCards({int count = 10}) => List.generate(
     english: 'English ${index + 1}',
     pattern: index < 3 ? 'Shared pattern' : 'Pattern $index',
     createdAt: DateTime(2025, 1, 1, 0, index),
+    group: index < 5 ? PhraseGroup.learning : PhraseGroup.review,
   ),
 );
