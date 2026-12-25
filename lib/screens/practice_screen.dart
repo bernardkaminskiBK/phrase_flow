@@ -208,7 +208,12 @@ class _PracticeScreenState extends State<PracticeScreen> {
           ),
         const SizedBox(height: 16),
         TextButton(
-          onPressed: session.endSession,
+          onPressed: () {
+            FocusScope.of(context).unfocus();
+            _answer.clear();
+            setState(() => _wrongAnswer = false);
+            session.endSession();
+          },
           child: const Text('End session'),
         ),
       ],

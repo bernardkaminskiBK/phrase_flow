@@ -89,7 +89,7 @@ abstract final class AppTheme {
       backgroundColor: AppColors.background,
       elevation: 0,
       surfaceTintColor: AppColors.background,
-      indicatorColor: AppColors.accentTint,
+      indicatorColor: AppColors.accent.withValues(alpha: 0.08),
       iconTheme: WidgetStateProperty.resolveWith((states) {
         return IconThemeData(
           color:

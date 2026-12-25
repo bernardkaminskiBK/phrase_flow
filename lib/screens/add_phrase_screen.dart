@@ -135,7 +135,12 @@ class _AddPhraseScreenState extends State<AddPhraseScreen> {
                 color: isError ? AppColors.danger : AppColors.success,
               ),
               const SizedBox(width: 12),
-              Expanded(child: Text(message)),
+              Expanded(
+                child: Text(
+                  message,
+                  style: const TextStyle(color: AppColors.textPrimary),
+                ),
+              ),
             ],
           ),
           backgroundColor: AppColors.surfaceRaised,
